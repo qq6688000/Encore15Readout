@@ -50,7 +50,7 @@ jobs:
           gmake all FINALPACKAGE=1
           dylib=$(find .theos -type f -name Encore15Readout.dylib -print -quit)
           test -n "$dylib" && test -f "$dylib"
-          ldid -S "$dylib"
+          # RootHide Theos 已在合并 fat 切片时完成签名；不要对 fat Mach-O 再次 ldid -S。
           gmake package FINALPACKAGE=1
 
       - name: Verify RootHide deb
