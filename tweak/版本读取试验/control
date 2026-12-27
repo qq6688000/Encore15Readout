@@ -1,0 +1,11 @@
+Package: dev.encore15.readout
+Name: Encore15 Readout Experiment
+Version: 0.1.0-1
+Architecture: iphoneos-arm64e
+Section: Tweaks
+Maintainer: Local Encore15 Adapter
+Author: Local Encore15 Adapter
+Depends: firmware (>= 15.0), firmware (<< 16.0), ellekit
+Description: An opt-in, per-app OS readout experiment for iOS 15 RootHide.
+ It changes a few local API values only inside explicitly allowlisted processes.
+ It does not make newer apps install, decrypt, or run, and is not a complete Encore Lite port.

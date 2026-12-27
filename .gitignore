@@ -12,6 +12,7 @@ local/
 !scripts/**
 
 __pycache__/
+*.pyc
 
 # Apple's symbol tables: supply your own (README.md)
 shims/modern/swift/SFSymbols/SymbolOrderData.swift

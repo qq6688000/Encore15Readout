@@ -3,15 +3,13 @@
 #import <objc/runtime.h>
 #import "版本策略.h"
 #import "GeneratedTargets.h"
-#include <fcntl.h>
-#include <unistd.h>
+#import <CoreFoundation/CoreFoundation.h>
 #include <string.h>
-#include <errno.h>
-#include <sys/stat.h>
+#include <sys/utsname.h>
 
 /* Exact-process, direct readout probe only. No AMS requests, install-decision hooks,
    App Store payload edits, system daemons, launchd or SpringBoard are touched. */
-static const char *const kModePath = "/private/var/tmp/encore15-version.mode";
+static CFStringRef const kPreferenceKey = CFSTR("Encore15ReadoutVersion");
 static Encore15VersionMode gMode = Encore15ModeReal;
 static NSOperatingSystemVersion (*gOldOperatingVersion)(id, SEL);
 static NSString *(*gOldOperatingVersionString)(id, SEL);
@@ -49,21 +47,29 @@ static BOOL exactTarget(NSString *bundleID) {
         if ([bundleID isEqualToString:[NSString stringWithUTF8String:ENCORE15_TARGET_AT(i)]]) return YES;
     return NO;
 }
-static Encore15VersionMode readMode(void) {
-    int fd = open(kModePath, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
-    if (fd < 0) return Encore15ModeReal;
-    struct stat st;
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size > 8) { close(fd); return Encore15ModeReal; }
-    char bytes[16]; ssize_t n = read(fd, bytes, sizeof(bytes)); int saved = errno; close(fd); errno = saved;
-    if (n <= 0 || n >= (ssize_t)sizeof(bytes)) return Encore15ModeReal;
-    return Encore15ParseMode(bytes, (size_t)n);
+static Encore15VersionMode readMode(NSString *bundleID) {
+    if (![bundleID isKindOfClass:NSString.class] || !bundleID.length) return Encore15ModeReal;
+    CFPropertyListRef value = CFPreferencesCopyValue(kPreferenceKey, (__bridge CFStringRef)bundleID,
+                                                      kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
+    if (!value) return Encore15ModeReal;
+    Encore15VersionMode result = Encore15ModeReal;
+    if (CFGetTypeID(value) == CFNumberGetTypeID() && !CFNumberIsFloatType((CFNumberRef)value)) {
+        int major = 0;
+        if (CFNumberGetValue((CFNumberRef)value, kCFNumberIntType, &major)) {
+            if (major == 26 || major == 27) result = Encore15ModeFromMajor(major);
+        }
+    }
+    CFRelease(value);
+    return result;
 }
 __attribute__((constructor)) static void start(void) {
-    /* Guard on the real host before installing any readout hooks. */
+    /* Darwin 21 is the iOS 15 kernel family. Use the kernel, not a spoofable NSProcessInfo value. */
+    struct utsname host;
+    if (uname(&host) != 0 || strncmp(host.release, "21.", 3) != 0) return;
     if (NSProcessInfo.processInfo.operatingSystemVersion.majorVersion != 15) return;
     NSString *bundleID = NSBundle.mainBundle.bundleIdentifier;
     if (!exactTarget(bundleID)) return;
-    gMode = readMode();
+    gMode = readMode(bundleID);
     if (gMode == Encore15ModeReal) return;
     Class process = object_getClass(NSProcessInfo.processInfo);
     Class device = objc_getClass("UIDevice");

@@ -14,3 +14,10 @@ before-all::
 	python3 生成目标过滤器.py
 
 include $(THEOS_MAKE_PATH)/tweak.mk
+
+TOOL_NAME := Encore15Version
+Encore15Version_FILES := 版本选择器.m
+Encore15Version_INSTALL_PATH := /usr/bin
+Encore15Version_FRAMEWORKS := Foundation
+Encore15Version_CFLAGS := -Wall -Wextra
+include $(THEOS_MAKE_PATH)/tool.mk
