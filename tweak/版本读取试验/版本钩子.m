@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <errno.h>
+#include <sys/stat.h>
 
 /* Exact-process, direct readout probe only. No AMS requests, install-decision hooks,
    App Store payload edits, system daemons, launchd or SpringBoard are touched. */
@@ -45,25 +46,43 @@ static IMP replaceInstanceMethod(Class cls, SEL sel, IMP replacement) {
 static BOOL exactTarget(NSString *bundleID) {
     if (![bundleID isKindOfClass:NSString.class]) return NO;
     for (NSUInteger i = 0; i < ENCORE15_TARGET_COUNT; ++i)
-        if ([bundleID isEqualToString:@ENCORE15_TARGET_AT(i)]) return YES;
+        if ([bundleID isEqualToString:[NSString stringWithUTF8String:ENCORE15_TARGET_AT(i)]]) return YES;
     return NO;
 }
 static Encore15VersionMode readMode(void) {
-    int fd = open(kModePath, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    int fd = open(kModePath, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0) return Encore15ModeReal;
+    struct stat st;
+    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size > 8) { close(fd); return Encore15ModeReal; }
     char bytes[16]; ssize_t n = read(fd, bytes, sizeof(bytes)); int saved = errno; close(fd); errno = saved;
     if (n <= 0 || n >= (ssize_t)sizeof(bytes)) return Encore15ModeReal;
     return Encore15ParseMode(bytes, (size_t)n);
 }
 __attribute__((constructor)) static void start(void) {
+    /* Guard on the real host before installing any readout hooks. */
+    if (NSProcessInfo.processInfo.operatingSystemVersion.majorVersion != 15) return;
     NSString *bundleID = NSBundle.mainBundle.bundleIdentifier;
     if (!exactTarget(bundleID)) return;
     gMode = readMode();
+    if (gMode == Encore15ModeReal) return;
     Class process = object_getClass(NSProcessInfo.processInfo);
-    gOldOperatingVersion = (void *)replaceInstanceMethod(process, @selector(operatingSystemVersion), (IMP)versionHook);
-    gOldOperatingVersionString = (void *)replaceInstanceMethod(process, @selector(operatingSystemVersionString), (IMP)versionStringHook);
-    gOldOperatingAtLeast = (void *)replaceInstanceMethod(process, @selector(isOperatingSystemAtLeastVersion:), (IMP)atLeastHook);
-    gOldDeviceSystemVersion = (void *)replaceInstanceMethod(objc_getClass("UIDevice"), sel_registerName("systemVersion"), (IMP)deviceVersionHook);
+    Class device = objc_getClass("UIDevice");
+    SEL operating = @selector(operatingSystemVersion);
+    SEL operatingString = @selector(operatingSystemVersionString);
+    SEL atLeast = @selector(isOperatingSystemAtLeastVersion:);
+    SEL systemVersion = sel_registerName("systemVersion");
+    Method methods[] = {
+        process ? class_getInstanceMethod(process, operating) : NULL,
+        process ? class_getInstanceMethod(process, operatingString) : NULL,
+        process ? class_getInstanceMethod(process, atLeast) : NULL,
+        device ? class_getInstanceMethod(device, systemVersion) : NULL
+    };
+    for (NSUInteger i = 0; i < sizeof(methods) / sizeof(methods[0]); ++i)
+        if (!methods[i] || !method_getImplementation(methods[i])) { gMode = Encore15ModeReal; return; }
+    gOldOperatingVersion = (void *)replaceInstanceMethod(process, operating, (IMP)versionHook);
+    gOldOperatingVersionString = (void *)replaceInstanceMethod(process, operatingString, (IMP)versionStringHook);
+    gOldOperatingAtLeast = (void *)replaceInstanceMethod(process, atLeast, (IMP)atLeastHook);
+    gOldDeviceSystemVersion = (void *)replaceInstanceMethod(device, systemVersion, (IMP)deviceVersionHook);
     if (!gOldOperatingVersion || !gOldOperatingVersionString || !gOldOperatingAtLeast || !gOldDeviceSystemVersion)
         gMode = Encore15ModeReal;
 }
