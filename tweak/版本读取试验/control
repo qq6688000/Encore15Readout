@@ -1,6 +1,6 @@
 Package: dev.encore15.readout
 Name: Encore15 Readout Experiment
-Version: 0.1.0-1
+Version: 0.1.0-2
 Architecture: iphoneos-arm64e
 Section: Tweaks
 Maintainer: Local Encore15 Adapter

@@ -17,7 +17,10 @@ from pathlib import Path
 p = plistlib.loads(Path('Encore15Readout.plist').read_bytes())
 assert p['Filter']['Bundles'] == ['com.apple.AppStore', 'com.apple.TestFlight']
 assert set(p['Filter']) == {'Bundles'}
-print('本地过滤器结构检查通过。')
+fields = dict(line.split(': ', 1) for line in Path('control').read_text().splitlines() if ': ' in line and not line.startswith(' '))
+assert fields['Version'] == '0.1.0-2'
+assert fields['Architecture'] == 'iphoneos-arm64e'
+print('过滤器和版本/架构元数据检查通过。')
 PY
 printf '通过：选择逻辑、目标过滤器、plist 和 Objective-C 15.0 语法探针。\n'
 printf '注意：测试桩不替代 Apple SDK/ABI、Theos 链接或越狱实机验收。\n'
