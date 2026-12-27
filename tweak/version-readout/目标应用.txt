@@ -1,0 +1,5 @@
+# 每行一个精确 Bundle ID。只为这些前台进程启用 OS 版本读取试验。
+# 目标 App 的 Bundle ID 尚未提供；不要填写 * 或猜测 App 的标识。
+com.apple.AppStore
+com.apple.TestFlight
+# TARGET_APP：收到你的真实 Bundle ID 后再追加
