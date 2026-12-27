@@ -1,0 +1,88 @@
+name: Encore15 RootHide
+run-name: Encore15 RootHide ${{ github.run_number }}
+
+# minis-cloud-v1
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 编译并验证 iOS 15 RootHide 双架构包
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Install RootHide Theos and iOS 15.6 SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install make ldid dpkg
+          git clone --depth=1 --recurse-submodules https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
+          test -f "$RUNNER_TEMP/theos/vendor/mod/roothide/package/deb.mk"
+          git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
+          git -C "$RUNNER_TEMP/sdks" sparse-checkout set iPhoneOS15.6.sdk
+          cp -R "$RUNNER_TEMP/sdks/iPhoneOS15.6.sdk" "$RUNNER_TEMP/theos/sdks/"
+          test -d "$RUNNER_TEMP/theos/sdks/iPhoneOS15.6.sdk"
+          echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
+          echo "PATH=$RUNNER_TEMP/theos/bin:$PATH" >> "$GITHUB_ENV"
+
+      - name: Test version policy and process allowlist
+        shell: bash
+        working-directory: tweak/版本读取试验
+        run: |
+          set -euo pipefail
+          cc -std=c11 -Wall -Wextra -Werror 版本策略测试.c -o "$RUNNER_TEMP/encore15-policy-test"
+          "$RUNNER_TEMP/encore15-policy-test"
+          python3 生成器测试.py
+          python3 生成目标过滤器.py
+
+      - name: Build package
+        shell: bash
+        working-directory: tweak/版本读取试验
+        run: |
+          set -euo pipefail
+          gmake clean
+          gmake all FINALPACKAGE=1
+          dylib=$(find .theos -type f -name Encore15Readout.dylib -print -quit)
+          test -n "$dylib" && test -f "$dylib"
+          ldid -S "$dylib"
+          gmake package FINALPACKAGE=1
+
+      - name: Verify RootHide deb
+        id: verify
+        shell: bash
+        working-directory: tweak/版本读取试验
+        run: |
+          set -euo pipefail
+          deb=$(find packages -maxdepth 1 -type f -name '*.deb' -print -quit)
+          test -n "$deb" && test -f "$deb"
+          test "$(dpkg-deb -f "$deb" Architecture)" = iphoneos-arm64e
+          test "$(dpkg-deb -f "$deb" Version)" = 0.1.0-2
+          dpkg-deb --info "$deb"
+          dpkg-deb --contents "$deb"
+          ar t "$deb" > "$RUNNER_TEMP/encore15-ar-members.txt"
+          ! rg -n '/$' "$RUNNER_TEMP/encore15-ar-members.txt"
+          dylib=$(find .theos -type f -name Encore15Readout.dylib -print -quit)
+          lipo -info "$dylib"
+          archs=$(lipo -archs "$dylib")
+          echo "$archs"
+          rg -q 'arm64' <<< "$archs"
+          rg -q 'arm64e' <<< "$archs"
+          if strings "$dylib" | rg -q 'becomeFirstResponder|resignFirstResponder|canBecomeFirstResponder'; then
+            echo '禁止 hook 的 responder selector 出现在二进制中' >&2
+            exit 1
+          fi
+          printf 'artifact=%s\n' "$deb" >> "$GITHUB_OUTPUT"
+
+      - name: Upload verified deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: Encore15Readout-0.1.0-2-arm64-arm64e
+          path: tweak/版本读取试验/${{ steps.verify.outputs.artifact }}
+          if-no-files-found: error
+          retention-days: 14

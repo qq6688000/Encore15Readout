@@ -25,8 +25,8 @@ int main(int argc, char *argv[]) {
     if (strcmp(argv[2], "26") == 0) selected = 26;
     else if (strcmp(argv[2], "27") == 0) selected = 27;
     if (selected) value = CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt32Type, &selected);
-    CFPreferencesSetValue(key, value, domain, CFSTR("mobile"), kCFPreferencesAnyHost);
-    Boolean ok = CFPreferencesSynchronize(domain, CFSTR("mobile"), kCFPreferencesAnyHost);
+    CFPreferencesSetValue(key, value, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
+    Boolean ok = CFPreferencesSynchronize(domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
     if (value) CFRelease(value);
     CFRelease(domain);
     if (!ok) { fprintf(stderr, "写入目标 App 偏好失败；读数仍应为真实版本。\n"); return 1; }
