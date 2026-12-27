@@ -66,14 +66,14 @@ jobs:
           dpkg-deb --info "$deb"
           dpkg-deb --contents "$deb"
           ar t "$deb" > "$RUNNER_TEMP/encore15-ar-members.txt"
-          ! rg -n '/$' "$RUNNER_TEMP/encore15-ar-members.txt"
+          ! grep -Eq '/$' "$RUNNER_TEMP/encore15-ar-members.txt"
           dylib=$(find .theos -type f -name Encore15Readout.dylib -print -quit)
           lipo -info "$dylib"
           archs=$(lipo -archs "$dylib")
           echo "$archs"
-          rg -q 'arm64' <<< "$archs"
-          rg -q 'arm64e' <<< "$archs"
-          if strings "$dylib" | rg -q 'becomeFirstResponder|resignFirstResponder|canBecomeFirstResponder'; then
+          grep -qw 'arm64' <<< "$archs"
+          grep -qw 'arm64e' <<< "$archs"
+          if strings "$dylib" | grep -Eq 'becomeFirstResponder|resignFirstResponder|canBecomeFirstResponder'; then
             echo '禁止 hook 的 responder selector 出现在二进制中' >&2
             exit 1
           fi
