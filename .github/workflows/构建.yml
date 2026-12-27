@@ -67,7 +67,12 @@ jobs:
           dpkg-deb --contents "$deb"
           ar t "$deb" > "$RUNNER_TEMP/encore15-ar-members.txt"
           ! grep -Eq '/$' "$RUNNER_TEMP/encore15-ar-members.txt"
-          dylib=$(find .theos -type f -name Encore15Readout.dylib -print -quit)
+          # 从 deb 的真实 payload 验证，避免 find 误选 .dSYM 内的单架构 DWARF 文件。
+          payload="$RUNNER_TEMP/encore15-payload"
+          rm -rf "$payload"
+          dpkg-deb -x "$deb" "$payload"
+          dylib="$payload/Library/MobileSubstrate/DynamicLibraries/Encore15Readout.dylib"
+          test -f "$dylib"
           lipo -info "$dylib"
           archs=$(lipo -archs "$dylib")
           echo "$archs"
