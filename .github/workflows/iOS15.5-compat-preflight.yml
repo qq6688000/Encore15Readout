@@ -44,7 +44,7 @@ jobs:
           brew install make opus
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/python" -m pip install --upgrade pip numpy
-          echo "PYTHONPATH=$PWD/scripts/modern/relink27:$PYTHONPATH" >> "$GITHUB_ENV"
+          echo "PYTHONPATH=$PWD/scripts/modern/relink27:${PYTHONPATH:-}" >> "$GITHUB_ENV"
           echo "PATH=$RUNNER_TEMP/venv/bin:$PATH" >> "$GITHUB_ENV"
           git clone --depth=1 --recurse-submodules https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
           git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
