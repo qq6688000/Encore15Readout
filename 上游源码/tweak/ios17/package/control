@@ -1,0 +1,12 @@
+Package: dev.px86.encore-lite17
+Name: Encore Lite (iOS 17)
+Version: 0.4.15
+Architecture: @ARCHITECTURE@
+Section: Tweaks
+Maintainer: Encore-Lite iOS 17 port
+Depends: firmware (>= 17.0), firmware (<< 17.4), ellekit, ai.akemi.appsyncunified | xyz.cypwn.appsyncunified | net.angelxwind.appsyncunified | com.dao.appsyncunified, ldid, launchctl
+Conflicts: dev.px86.encore-lite
+Description: Run App Store apps that need up to iOS 18 on iOS 17.0 to 17.3.1.
+ Get an app from the App Store as usual, then open Encore Lite and choose
+ Patch. Nothing is patched by itself. After an update of the app from the App
+ Store it has to be patched again. Not every app works.
