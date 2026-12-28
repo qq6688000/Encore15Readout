@@ -78,18 +78,18 @@ jobs:
           cat > "$RUNNER_TEMP/identity.json" <<'JSON'
           {"productVersion":"15.5","buildVersion":"19F77","productType":"iPhone14,3","chip":"A15","ipsw":"iPhone14,3_15.5_19F77_Restore.ipsw","cacheSha256":"b01ebefc2931b10699bd1da5a41a776cdf34e0c07a5ba6b519213d0c9125c50e","subcaches":["dyld_shared_cache_arm64e","dyld_shared_cache_arm64e.1"]}
           JSON
-          python3 scripts/生成15缓存声明.py --cache "$ENCORE_TARGET_CACHE" --身份 "$RUNNER_TEMP/identity.json" --out "$ENCORE_TBDS"
-          python3 scripts/分析15缓存关键符号.py \
+          "$RUNNER_TEMP/venv/bin/python" scripts/生成15缓存声明.py --cache "$ENCORE_TARGET_CACHE" --身份 "$RUNNER_TEMP/identity.json" --out "$ENCORE_TBDS"
+          "$RUNNER_TEMP/venv/bin/python" scripts/分析15缓存关键符号.py \
             --sdk "$RUNNER_TEMP/theos/sdks/iPhoneOS15.6.sdk" \
             --cache-dir "$ENCORE_TBDS" \
             --out "build/15-缓存差异/SDK15.5_vs_15.6_关键符号.json"
-          python3 scripts/检查15适配输入.py --cache "$ENCORE_TARGET_CACHE" --sdk "$RUNNER_TEMP/theos/sdks/iPhoneOS15.6.sdk"
+          "$RUNNER_TEMP/venv/bin/python" scripts/检查15适配输入.py --cache "$ENCORE_TARGET_CACHE" --sdk "$RUNNER_TEMP/theos/sdks/iPhoneOS15.6.sdk"
 
       - name: Build EncoreApps15
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/build_lite.py --cache "$ENCORE_TARGET_CACHE" --tbds "$ENCORE_TBDS" --target-ios 15.0 --compat-name EncoreApps15
+          "$RUNNER_TEMP/venv/bin/python" scripts/build_lite.py --cache "$ENCORE_TARGET_CACHE" --tbds "$ENCORE_TBDS" --target-ios 15.0 --compat-name EncoreApps15
           test -f build/mobile/EncoreApps15.dylib
           file build/mobile/EncoreApps15.dylib
           lipo -info build/mobile/EncoreApps15.dylib
