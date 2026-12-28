@@ -1,0 +1,92 @@
+name: Encore Lite iOS15 完整包
+run-name: Encore Lite iOS15 完整包 ${{ github.run_number }}
+
+# minis-cloud-v1
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: 构建并校验完整 iOS15 deb
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - name: 检出完整工程
+        uses: actions/checkout@v4
+
+      - name: 安装构建依赖
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install make ldid dpkg
+          git clone --depth=1 --recurse-submodules https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
+          git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
+          git -C "$RUNNER_TEMP/sdks" sparse-checkout set iPhoneOS15.6.sdk
+          cp -R "$RUNNER_TEMP/sdks/iPhoneOS15.6.sdk" "$RUNNER_TEMP/theos/sdks/"
+          test -f "$RUNNER_TEMP/theos/vendor/mod/roothide/package/deb.mk"
+          echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
+          echo "PATH=$RUNNER_TEMP/theos/bin:$PATH" >> "$GITHUB_ENV"
+
+      - name: 校验必需输入
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f 依赖输入/dev.px86.encore-lite_0.4.14_iphoneos-arm64e.deb
+          test -f 依赖输入/EncoreApps15.dylib
+          test -f 上游源码/tweak/installer/EncoreInstaller.m
+          test -f 上游源码/tweak/store/EncoreStore.m
+          test -f 上游源码/tweak/launch/EncoreLaunch.m
+          test -f objc15-compat/ios15-cache-symbols.tsv
+          shasum -a 256 依赖输入/* objc15-compat/ios15-cache-symbols.tsv
+
+      - name: 生成 iOS15 工作树并重编兼容组件
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 prepare.py
+          python3 build_sdk_overlay.py
+          python3 build_sdk15_overlay.py
+          python3 objc15-compat/rebuild_tweaks.py
+          mkdir -p Encore15Readout/build/mobile
+          cp 依赖输入/EncoreApps15.dylib Encore15Readout/build/mobile/EncoreApps15.dylib
+          mkdir -p ../EncoreLite-Safe/上游基线
+          cp 依赖输入/dev.px86.encore-lite_0.4.14_iphoneos-arm64e.deb ../EncoreLite-Safe/上游基线/
+
+      - name: 构建完整 deb
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 package_ios15.py
+          mkdir -p 输出成果
+          cd layout
+          "$THEOS/bin/dm.pl" -Zgzip -b . ../输出成果/local.muzi.encore-lite-safe15_0.4.14-15.4.deb
+
+      - name: 独立校验 deb 与安全红线
+        shell: bash
+        run: |
+          set -euo pipefail
+          deb=输出成果/local.muzi.encore-lite-safe15_0.4.14-15.4.deb
+          test -s "$deb"
+          dpkg-deb --info "$deb"
+          dpkg-deb --contents "$deb"
+          test "$(dpkg-deb -f "$deb" Version)" = 0.4.14-15.4
+          ar t "$deb" | tee "$RUNNER_TEMP/ar-members.txt"
+          ! rg -q '/$' "$RUNNER_TEMP/ar-members.txt"
+          dpkg-deb -x "$deb" "$RUNNER_TEMP/payload"
+          for n in EncoreInstaller.dylib EncoreStore.dylib EncoreLaunch.dylib; do
+            f=$(find "$RUNNER_TEMP/payload" -name "$n" -type f -print -quit)
+            test -n "$f"
+            if strings "$f" | rg -q 'becomeFirstResponder|resignFirstResponder|canBecomeFirstResponder'; then exit 1; fi
+          done
+          shasum -a 256 "$deb"
+
+      - name: 上传已校验 deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: EncoreLite-iOS15-0.4.14-15.4
+          path: 输出成果/local.muzi.encore-lite-safe15_0.4.14-15.4.deb
+          if-no-files-found: error
+          retention-days: 14
