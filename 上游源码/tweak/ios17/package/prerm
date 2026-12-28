@@ -1,0 +1,9 @@
+#!@ROOT@/bin/sh
+PATH="@ROOT@/usr/bin:@ROOT@/bin:@ROOT@/usr/sbin:@ROOT@/sbin:$PATH"
+launchctl unload @ROOT@/Library/LaunchDaemons/dev.px86.encore-lite17.requests.plist 2>/dev/null
+# Without the package nothing could put the App Store files back later.
+if [ "$1" = remove ] || [ "$1" = deconfigure ]; then
+    @ROOT@/usr/bin/encore-patch restore-all
+    uicache -u @ROOT@/Applications/EncoreLite.app 2>/dev/null
+fi
+exit 0
