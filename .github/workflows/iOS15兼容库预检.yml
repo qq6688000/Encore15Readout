@@ -4,6 +4,12 @@ run-name: Encore Lite iOS15.5 Compatibility Preflight ${{ github.run_number }}
 # minis-cloud-v1
 on:
   workflow_dispatch:
+    inputs:
+      source_ref:
+        description: 完整 Encore Lite iOS15 移植源码分支
+        required: true
+        default: ios15.5-full-port-preflight
+        type: string
 
 permissions:
   contents: read
@@ -22,6 +28,8 @@ jobs:
     steps:
       - name: Checkout full source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
 
       - name: Install macOS dependencies and RootHide Theos
         shell: bash
