@@ -23,7 +23,7 @@ env:
 jobs:
   preflight:
     name: 构建 iOS15.5 EncoreApps15 兼容库
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 240
     steps:
       - name: Checkout full source
