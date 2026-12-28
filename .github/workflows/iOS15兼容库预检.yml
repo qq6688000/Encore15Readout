@@ -31,11 +31,17 @@ jobs:
         with:
           ref: ${{ inputs.source_ref }}
 
+      - name: Set up Python for cache tooling
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+
       - name: Install macOS dependencies and RootHide Theos
         shell: bash
         run: |
           set -euo pipefail
-          brew install make opus python
+          brew install make opus
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/python" -m pip install --upgrade pip numpy
           echo "PYTHONPATH=$PWD/scripts/modern/relink27:$PYTHONPATH" >> "$GITHUB_ENV"
