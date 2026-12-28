@@ -38,6 +38,7 @@ jobs:
           brew install make opus python
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/python" -m pip install --upgrade pip numpy
+          echo "PYTHONPATH=$PWD/scripts/modern/relink27:$PYTHONPATH" >> "$GITHUB_ENV"
           echo "PATH=$RUNNER_TEMP/venv/bin:$PATH" >> "$GITHUB_ENV"
           git clone --depth=1 --recurse-submodules https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
           git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
@@ -45,7 +46,17 @@ jobs:
           cp -R "$RUNNER_TEMP/sdks/iPhoneOS15.6.sdk" "$RUNNER_TEMP/theos/sdks/"
           test -f "$RUNNER_TEMP/theos/vendor/mod/roothide/package/deb.mk"
           echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
-          echo "PATH=$RUNNER_TEMP/theos/bin:$PATH" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/bin"
+          cat > "$RUNNER_TEMP/bin/xcrun" <<'SH'
+          #!/bin/bash
+          if [[ "$1" == "--show-sdk-path" ]]; then
+            echo "$RUNNER_TEMP/theos/sdks/iPhoneOS15.6.sdk"
+          else
+            exec /usr/bin/xcrun "$@"
+          fi
+          SH
+          chmod +x "$RUNNER_TEMP/bin/xcrun"
+          echo "PATH=$RUNNER_TEMP/bin:$RUNNER_TEMP/venv/bin:$RUNNER_TEMP/theos/bin:$PATH" >> "$GITHUB_ENV"
           echo "ENCORE_OPUS_PREFIX=$(brew --prefix opus)" >> "$GITHUB_ENV"
 
       - name: Download and verify target dyld cache
