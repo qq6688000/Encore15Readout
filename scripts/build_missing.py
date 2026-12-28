@@ -14,6 +14,8 @@ from pathlib import Path
 from apple_platform import target_platform
 
 ROOT = Path(__file__).resolve().parents[1]
+TARGET_IOS = os.environ.get('ENCORE_TARGET_IOS', '16.0')
+TBDS = Path(os.environ.get('ENCORE_TBDS', str(ROOT / 'build/sdk131/ios16_tbds'))).resolve()
 SRC = ROOT / 'shims/missing'
 # Conformances iOS 16's own types gained later: the stand-in in borrowed/Borrowed.swift that has one, the protocol, and how Apple
 # mangles the type and the conformance.
@@ -52,12 +54,12 @@ def compile_objects(work, modern=False):
     ios = sdk + '/System/iOSSupport'
     swift = ['xcrun', 'swiftc', '-sdk', sdk, '-O', '-whole-module-optimization', '-enable-library-evolution',
              '-parse-as-library', '-target-cpu', 'apple-a9', '-Xfrontend', '-disable-autolink-framework', '-Xfrontend', 'ActivityKit']
-    cat = ['-target', 'arm64-apple-ios16.0-macabi', '-F', ios + '/System/Library/Frameworks', '-I', ios + '/usr/include',
+    cat = ['-target', f'arm64-apple-ios{TARGET_IOS}-macabi', '-F', ios + '/System/Library/Frameworks', '-I', ios + '/usr/include',
            '-Xfrontend', '-disable-autolink-framework', '-Xfrontend', 'AppKit']
     desk = ['-target', 'arm64-apple-macosx13.0']
     clang = ['xcrun', 'clang', '-isysroot', sdk, '-mcpu=apple-a9', '-O2', '-Wno-deprecated-declarations',
              '-Wno-unguarded-availability-new', '-Wno-nullability-completeness']
-    ccat = clang + ['-target', 'arm64-apple-ios16.0-macabi', '-iframework', ios + '/System/Library/Frameworks']
+    ccat = clang + ['-target', f'arm64-apple-ios{TARGET_IOS}-macabi', '-iframework', ios + '/System/Library/Frameworks']
     cdesk = clang + ['-target', 'arm64-apple-macosx14.0']
     objects, pending = [], []
     compilers = ThreadPoolExecutor(5)
@@ -123,7 +125,7 @@ def compile_objects(work, modern=False):
                 text = re.sub(re.escape(ours) + r'(?![\w$])', lambda _: real, text)
             text += '\n\t.section\t__DATA,__const\n\t.p2align\t3\n' + ''.join('%s:\n\t.quad\t%s\n' % (l, k) for k, l in pointers.items())
             (work / (name + '.s')).write_text(text)
-            run(['clang', '-target', 'arm64-apple-ios16.0-macabi', '-c', name + '.s', '-o', name + '.o'])
+            run(['clang', '-target', f'arm64-apple-ios{TARGET_IOS}-macabi', '-c', name + '.s', '-o', name + '.o'])
             target_platform(work / (name + '.o'))
         objects.append(work / (name + '.o'))
         pending.append(compilers.submit(job))
@@ -338,7 +340,7 @@ def compile_objects(work, modern=False):
         c('frameworks/AppIntentsLookup.c')
         for framework in ('MapKit', '_MapKit_SwiftUI', 'Charts', 'AuthenticationServices', 'Accelerate', '_PhotosUI_SwiftUI', 'HealthKit', 'libswiftCoreML.dylib'):
             stub = work / (framework + '.tbd')
-            text = (ROOT / 'build/sdk131/ios16_tbds' / (framework + '.tbd')).read_text()
+            text = (TBDS / (framework + '.tbd')).read_text()
             if not text.startswith('---'):      # an overlay: only a list of names
                 text = ("--- !tapi-tbd\ntbd-version: 4\ntargets: [ arm64-ios ]\ninstall-name: '/usr/lib/swift/%s'\n"
                         "exports:\n  - targets: [ arm64-ios ]\n    symbols: [ %s ]\n...\n" % (
@@ -366,7 +368,7 @@ def newer_lapack(sdk):
     names = {n for tbd in folder.glob('*.tbd') for n in re.findall(r"(_\w+)\$NEWLAPACK(?![\w$])", tbd.read_text())}
     headers = ''.join((folder / 'Headers' / h).read_text() for h in ('lapack.h', 'blas_new.h'))
     floats = {'_' + n for n in re.findall(r'^float\s+(\w+)_\(', headers, re.MULTILINE)}
-    old = set(re.findall(r'[A-Za-z0-9_$.]+', (ROOT / 'build/sdk131/ios16_tbds/Accelerate.tbd').read_text()))
+    old = set(re.findall(r'[A-Za-z0-9_$.]+', (TBDS / 'Accelerate.tbd').read_text()))
     if len(names) < 1000 or len(floats) < 50:
         raise ValueError('Accelerate has changed: %d names, %d of them return a float' % (len(names), len(floats)))
     return [(n + '$NEWLAPACK', n if n.startswith('_cblas_') else n + '_') for n in sorted(names - floats)

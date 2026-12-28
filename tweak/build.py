@@ -19,6 +19,10 @@ import tarfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+TARGET_IOS = os.environ.get('ENCORE_TARGET_IOS', '16.0')
+COMPAT_NAME = os.environ.get('ENCORE_COMPAT_NAME', 'EncoreApps16')
+TBDS = Path(os.environ.get('ENCORE_TBDS', str(Path(__file__).resolve().parent.parent / 'build/sdk131/ios16_tbds'))).resolve()
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = ROOT / 'build/tweak'
@@ -37,7 +41,7 @@ TIME = 1797984000      # fixed, so the same inputs give the same package
 # architecture -> its number in patcher/main.mm, where its files are, whether the libraries are copied into the apps, and how its launchd
 # jobs name one of iOS's own files (RootHide's tools take every path inside the jailbreak's folder).
 JAILBREAKS = {'iphoneos-arm': (0, '', False, ''), 'iphoneos-arm64': (1, '/var/jb', True, ''), 'iphoneos-arm64e': (2, '', True, '/rootfs')}
-COMPAT = '/usr/lib/EncoreApps16.dylib'
+COMPAT = '/usr/lib/' + COMPAT_NAME + '.dylib'
 DATA = 'usr/share/encore-lite/'
 TWEAKS = 'Library/MobileSubstrate/DynamicLibraries/'
 
@@ -57,7 +61,7 @@ def device(sources, name, *flags, entitlements=None, architectures=('arm64',)):
     parts = []
     for architecture in architectures:
         part = out.with_name(out.name + '.' + architecture)
-        run('clang++' if any(str(s).endswith(('.cpp', '.mm')) for s in sources) else 'clang', '-target', architecture + '-apple-ios16.0-macabi',
+        run('clang++' if any(str(s).endswith(('.cpp', '.mm')) for s in sources) else 'clang', '-target', architecture + '-apple-ios' + TARGET_IOS + '-macabi',
             '-isysroot', sdk, '-mcpu=' + {'arm64': 'apple-a9', 'arm64e': 'apple-a12'}[architecture], '-fobjc-arc', *sources, *FLAGS, *flags, '-o', part)
         target_platform(part, device=True)
         run('strip', '-x', part)
@@ -116,7 +120,7 @@ def components(jailbreak, patcher, installer, launch, store, cellular, data):
     _number, root, embeds, system = jailbreak
     build = ROOT / 'build'
     libraries = {
-        'usr/lib/EncoreApps16.dylib': build / 'mobile/EncoreApps16.dylib',
+        f'usr/lib/{COMPAT_NAME}.dylib': build / 'mobile/' + COMPAT_NAME + '.dylib',
         'usr/lib/swift/libswiftObservation.dylib': build / 'observation/libswiftObservation.dylib',
         'usr/lib/swift/libswiftSynchronization.dylib': build / 'synchronization/libswiftSynchronization.dylib',
         'usr/lib/swift/libswift_errno.dylib': build / 'swift-darwin/libswift_errno.dylib',
@@ -136,7 +140,7 @@ def components(jailbreak, patcher, installer, launch, store, cellular, data):
         'usr/bin/encore-patch': patcher,
         'usr/libexec/encore-lite/decrypt': build / 'decrypt/ipadecrypt-helper-arm64',
         'usr/libexec/encore-lite/widget-memory': build / 'widget-memory/encore-widget-memory',
-        TWEAKS + 'EncoreUIKit16.dylib': build / 'uikit/EncoreUIKit16.dylib',
+        TWEAKS + COMPAT_NAME + '.dylib': build / 'uikit/' + COMPAT_NAME + '.dylib',
         TWEAKS + 'EncoreInstaller.dylib': installer,
         TWEAKS + 'EncoreLaunch.dylib': launch,
         TWEAKS + 'EncoreStore.dylib': store,
@@ -197,8 +201,16 @@ def archive(files):
 
 def package(architecture, files):
     root = JAILBREAKS[architecture][1]
-    fill = lambda name: (HERE / 'package' / name).read_text().replace('@ARCHITECTURE@', architecture).replace('@ROOT@', root).replace(
-        '@STATE@', '/var/root/Library/encore-lite' if architecture == 'iphoneos-arm64' else '/var/lib/encore-lite')     # kState in main.mm
+    def fill(name):
+        text = (HERE / 'package' / name).read_text()
+        text = text.replace('@ARCHITECTURE@', architecture).replace('@ROOT@', root)
+        text = text.replace('@STATE@', '/var/root/Library/encore-lite' if architecture == 'iphoneos-arm64' else '/var/lib/encore-lite')
+        if name == 'control':
+            text = text.replace('Depends: firmware (>= 16.0),',
+                                'Depends: firmware (>= %s), firmware (<< %d.0),' % (TARGET_IOS, int(float(TARGET_IOS)) + 1))
+            text = text.replace('on iOS 16.', 'on iOS %s.' % TARGET_IOS)
+        return text
+
     files = {root.lstrip('/') + '/' * bool(root) + name: file for name, file in files.items()}
     for name, (data, _mode) in files.items():
         assert not name.startswith('System/'), 'read-only on some phones: ' + name

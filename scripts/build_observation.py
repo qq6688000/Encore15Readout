@@ -10,6 +10,7 @@ from apple_platform import target_platform
 from client_linkage import client_linkage
 
 ROOT = Path(__file__).resolve().parents[1]
+TARGET_IOS = os.environ.get('ENCORE_TARGET_IOS', '16.0')
 MOBILE = ROOT / 'build/mobile'
 BACKPORT = 'EncoreApps16.dylib'
 OVERLAY = 'libswiftObservation.dylib'
@@ -37,7 +38,7 @@ def build(work):
     symbols = work / 'exports.txt'
     symbols.write_text(''.join(name + '\n' for name in names))
     obj = work / 'anchor.o'
-    run('clang', '-target', 'arm64-apple-ios16.0', '-O2', '-nostdinc', '-c',
+    run('clang', '-target', f'arm64-apple-ios{TARGET_IOS}', '-O2', '-nostdinc', '-c',
         ROOT / 'shims/observation/Anchor.c', '-o', obj)
     lib = work / OVERLAY
     run('xcrun', 'ld', '-dylib', '-arch', 'arm64', '-platform_version', 'ios', '16.0', '16.0',

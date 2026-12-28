@@ -13,8 +13,9 @@
 #include <os/log.h>
 #include <unistd.h>
 
-// The newest version whose apps iOS 16 can decrypt: apps that require iOS 26 come only with newer FairPlay data.
+// The original iOS16 values remain frozen until the iOS15 App Store path is device-validated.
 static NSString *const kVersion = @"18.7", *const kBuild = @"22H20";
+static NSString *const kTargetMajor = @"16";
 // Those come from decrypt.day, once the App Store offers them.
 static NSString *const kNewestVersion = @"27.2", *const kNewestBuild = @"24B156";
 

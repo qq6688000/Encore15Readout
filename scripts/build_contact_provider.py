@@ -3,12 +3,14 @@
 from hashlib import sha256
 from pathlib import Path
 import subprocess as sp
+import os
 import tempfile
 
 from apple_platform import target_platform
 from client_linkage import client_linkage
 
 ROOT = Path(__file__).resolve().parents[1]
+TARGET_IOS = os.environ.get('ENCORE_TARGET_IOS', '16.0')
 OUT = ROOT / 'build/contacts'
 LIB = 'ContactProvider'
 INSTALL = f'/System/Library/Frameworks/{LIB}.framework/{LIB}'
@@ -25,7 +27,7 @@ def build(work):
              '-I', support / 'usr/include', '-target-cpu', 'apple-a9', '-no-stdlib-rpath',
              '-O', '-whole-module-optimization', '-parse-as-library']
     lib = work / LIB
-    run(*swift, '-target', 'arm64-apple-ios16.0-macabi', '-enable-library-evolution',
+    run(*swift, '-target', f'arm64-apple-ios{TARGET_IOS}-macabi', '-enable-library-evolution',
         '-module-name', LIB, '-emit-module', '-emit-module-path', work / (LIB + '.swiftmodule'),
         '-emit-library', ROOT / 'shims/contact-provider/Availability.swift',
         '-Xlinker', '-headerpad_max_install_names', '-Xlinker', '-install_name',

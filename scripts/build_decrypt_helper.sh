@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 SRC=third_party/ipadecrypt-helper
 SDK=$(xcrun --show-sdk-path)
+TARGET_IOS=${ENCORE_TARGET_IOS:-16.0}
 TBDS=${ENCORE_IOS16_TBDS:-$(cd "$(dirname "$0")/.." && pwd)/build/sdk131/ios16_tbds}
 OUT=build/decrypt
 mkdir -p "$OUT"
@@ -12,12 +13,12 @@ trap 'rm -rf "$tmp"' EXIT
 objs=()
 for f in "$SRC"/*.c; do
   o="$tmp/$(basename "${f%.c}").o"
-  clang -target arm64-apple-ios16.0 -mcpu=apple-a9 -isysroot "$SDK" \
+  clang -target arm64-apple-ios${TARGET_IOS} -mcpu=apple-a9 -isysroot "$SDK" \
     -Wno-incompatible-sysroot -O2 -Wno-deprecated-declarations -Wno-unused-function \
     -c "$f" -o "$o"
   objs+=("$o")
 done
-xcrun ld -arch arm64 -platform_version ios 16.0 16.0 -o "$OUT/ipadecrypt-helper-arm64" \
+xcrun ld -arch arm64 -platform_version ios ${TARGET_IOS} ${TARGET_IOS} -o "$OUT/ipadecrypt-helper-arm64" \
   "${objs[@]}" "$TBDS/libSystem.B.dylib.tbd" "$TBDS/libz.1.dylib.tbd"
 ldid -S"$SRC/entitlements.plist" "$OUT/ipadecrypt-helper-arm64"
 chmod 755 "$OUT/ipadecrypt-helper-arm64"

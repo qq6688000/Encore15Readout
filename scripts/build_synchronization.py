@@ -4,12 +4,14 @@ from hashlib import sha256
 from pathlib import Path
 import shutil
 import subprocess
+import os
 import tempfile
 
 from apple_platform import target_platform
 
 
 ROOT = Path(__file__).resolve().parents[1]
+TARGET_IOS = os.environ.get('ENCORE_TARGET_IOS', '16.0')
 SOURCES = ROOT / 'shims/synchronization'
 TESTS = ROOT / 'tests/synchronization'
 OUTPUT = ROOT / 'build/synchronization'
@@ -50,7 +52,7 @@ def build(work):
     sdk = read('xcrun', '--show-sdk-path')
     swift = ['swiftc', '-sdk', sdk, '-target-cpu', 'apple-a9', '-no-stdlib-rpath']
     compile_flags = ['-O', '-whole-module-optimization', '-parse-as-library', '-emit-object']
-    lib_flags = [*swift, '-target', 'arm64-apple-ios16.0-macabi', '-module-name', 'Synchronization']
+    lib_flags = [*swift, '-target', f'arm64-apple-ios{TARGET_IOS}-macabi', '-module-name', 'Synchronization']
     test_flags = [*swift, '-target', 'arm64-apple-ios18.0-macabi']
     lib = work / NAME
     run(*lib_flags, *compile_flags, '-enable-library-evolution', '-enable-experimental-feature',

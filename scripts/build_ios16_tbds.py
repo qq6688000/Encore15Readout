@@ -7,6 +7,7 @@ rewrite_app treats a library without a stub as unknown: a symbol iOS 16 lacks th
 the overlay that does export it nor given a stand-in. Existing stubs are never overwritten.
 """
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -14,8 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts/modern/relink27'))
 import dsc  # noqa: E402
 
-CACHE = ROOT / 'build/ios16-cache/dyld_shared_cache_arm64'   # copied from the phone's OS cryptex
-OUT = ROOT / 'build/sdk131/ios16_tbds'
+CACHE = Path(os.environ.get('ENCORE_TARGET_CACHE', str(ROOT / 'build/ios16-cache/dyld_shared_cache_arm64')))
+OUT = Path(os.environ.get('ENCORE_TBDS', str(ROOT / 'build/sdk131/ios16_tbds'))).resolve()
 
 
 def exports(cache, path, seen=None):

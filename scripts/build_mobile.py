@@ -9,6 +9,7 @@ import build_local_compat as base
 
 OUT = base.ROOT / 'build/mobile'
 OUT.mkdir(parents=True, exist_ok=True)
+COMPAT_NAME = base.COMPAT_NAME
 with tempfile.TemporaryDirectory(dir=OUT) as tmp:
     lib = base.compile_all(Path(tmp), mobile=True, diagnostics=[Path(d).resolve() for d in sys.argv[1:]])
     exports = set(subprocess.check_output(['nm', '-gjU', lib], text=True).splitlines())
@@ -31,7 +32,7 @@ with tempfile.TemporaryDirectory(dir=OUT) as tmp:
     # function and a null type, and ends when the view is shown.
     functions = sorted(n for n in exports if n.startswith('_$s') and n.endswith(('F', 'vg', 'FZ', 'vgZ')) and 'Q' in n)
     names = subprocess.run(['xcrun', 'swift-demangle', '--compact'], input='\n'.join(functions), capture_output=True, text=True, check=True).stdout.splitlines()
-    system = (base.ROOT / 'build/sdk131/ios16_tbds/SwiftUI.tbd').read_text()
+    system = (base.TBDS / 'SwiftUI.tbd').read_text()
     typeless = []
     for name, text in zip(functions, names):
         if not text.endswith(('-> some', ': some')):
@@ -43,4 +44,4 @@ with tempfile.TemporaryDirectory(dir=OUT) as tmp:
         raise ValueError('Functions without their result type: ' + '; '.join(typeless))
     subprocess.run(['codesign', '--verify', '--strict', lib], check=True)
     print(sha256(lib.read_bytes()).hexdigest(), len(exports), 'exports')
-    lib.replace(OUT / 'EncoreApps16.dylib')
+    lib.replace(OUT / (COMPAT_NAME + '.dylib'))

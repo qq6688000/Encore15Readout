@@ -1,0 +1,93 @@
+name: Encore Lite iOS15.5 Compatibility Preflight
+run-name: Encore Lite iOS15.5 Compatibility Preflight ${{ github.run_number }}
+
+# minis-cloud-v1
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ENCORE_TARGET_IOS: '15.0'
+  ENCORE_COMPAT_NAME: EncoreApps15
+  ENCORE_TBDS: ${{ github.workspace }}/build/sdk15.5_tbds
+  ENCORE_CACHE_RELEASE: https://github.com/qq6688000/Encore15Readout/releases/download/ios15.5-19F77-cache-v1/ios15.5-19F77-arm64e-cache.zip
+
+jobs:
+  preflight:
+    name: 构建 iOS15.5 EncoreApps15 兼容库
+    runs-on: macos-15
+    timeout-minutes: 240
+    steps:
+      - name: Checkout full source
+        uses: actions/checkout@v4
+
+      - name: Install macOS dependencies and RootHide Theos
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install make opus python
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --upgrade pip numpy
+          echo "PATH=$RUNNER_TEMP/venv/bin:$PATH" >> "$GITHUB_ENV"
+          git clone --depth=1 --recurse-submodules https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
+          git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
+          git -C "$RUNNER_TEMP/sdks" sparse-checkout set iPhoneOS15.6.sdk
+          cp -R "$RUNNER_TEMP/sdks/iPhoneOS15.6.sdk" "$RUNNER_TEMP/theos/sdks/"
+          test -f "$RUNNER_TEMP/theos/vendor/mod/roothide/package/deb.mk"
+          echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
+          echo "PATH=$RUNNER_TEMP/theos/bin:$PATH" >> "$GITHUB_ENV"
+          echo "ENCORE_OPUS_PREFIX=$(brew --prefix opus)" >> "$GITHUB_ENV"
+
+      - name: Download and verify target dyld cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cache-archive" "$RUNNER_TEMP/cache"
+          curl --fail --location --retry 3 --retry-delay 3 "$ENCORE_CACHE_RELEASE" -o "$RUNNER_TEMP/cache.zip"
+          echo 'f70d723488ebd3ee5527189405a0e4e56d750baab500392bdb166443cb0a6f9b  '"$RUNNER_TEMP/cache.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/cache.zip" -d "$RUNNER_TEMP/cache-archive"
+          test -f "$RUNNER_TEMP/cache-archive/dyld_shared_cache_arm64e"
+          test -f "$RUNNER_TEMP/cache-archive/dyld_shared_cache_arm64e.1"
+          cp "$RUNNER_TEMP/cache-archive/dyld_shared_cache_arm64e" "$RUNNER_TEMP/cache/"
+          cp "$RUNNER_TEMP/cache-archive/dyld_shared_cache_arm64e.1" "$RUNNER_TEMP/cache/"
+          echo "ENCORE_TARGET_CACHE=$RUNNER_TEMP/cache/dyld_shared_cache_arm64e" >> "$GITHUB_ENV"
+          shasum -a 256 "$RUNNER_TEMP/cache/"*
+
+      - name: Generate independent 15.5 export declarations
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$ENCORE_TBDS"
+          cat > "$RUNNER_TEMP/identity.json" <<'JSON'
+          {"productVersion":"15.5","buildVersion":"19F77","productType":"iPhone14,3","chip":"A15","ipsw":"iPhone14,3_15.5_19F77_Restore.ipsw","cacheSha256":"b01ebefc2931b10699bd1da5a41a776cdf34e0c07a5ba6b519213d0c9125c50e","subcaches":["dyld_shared_cache_arm64e","dyld_shared_cache_arm64e.1"]}
+          JSON
+          python3 scripts/生成15缓存声明.py --cache "$ENCORE_TARGET_CACHE" --身份 "$RUNNER_TEMP/identity.json" --out "$ENCORE_TBDS"
+          python3 scripts/分析15缓存关键符号.py \
+            --sdk "$RUNNER_TEMP/theos/sdks/iPhoneOS15.6.sdk" \
+            --cache-dir "$ENCORE_TBDS" \
+            --out "build/15-缓存差异/SDK15.5_vs_15.6_关键符号.json"
+          python3 scripts/检查15适配输入.py --cache "$ENCORE_TARGET_CACHE" --sdk "$RUNNER_TEMP/theos/sdks/iPhoneOS15.6.sdk"
+
+      - name: Build EncoreApps15
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/build_lite.py --cache "$ENCORE_TARGET_CACHE" --tbds "$ENCORE_TBDS" --target-ios 15.0 --compat-name EncoreApps15
+          test -f build/mobile/EncoreApps15.dylib
+          file build/mobile/EncoreApps15.dylib
+          lipo -info build/mobile/EncoreApps15.dylib
+          nm -gjU build/mobile/EncoreApps15.dylib | wc -l
+
+      - name: Upload compatibility-library preflight artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EncoreApps15-preflight-${{ github.run_number }}
+          path: |
+            build/mobile/EncoreApps15.dylib
+            build/sdk15.5_tbds/身份与导出清单.json
+            build/15-缓存差异/SDK15.5_vs_15.6_关键符号.json
+            build/sdk15.5_tbds/*.tbd
+          if-no-files-found: error
+          retention-days: 14

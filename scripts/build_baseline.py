@@ -1,10 +1,12 @@
 """Compile the original Lite shims in the mobile build's temporary directory."""
 from pathlib import Path
 import subprocess
+import os
 
 from apple_platform import target_platform
 
 SOURCE = Path(__file__).resolve().parents[1] / 'shims/baseline'
+TARGET_IOS = os.environ.get('ENCORE_TARGET_IOS', '16.0')
 
 # Module names are part of the Swift ABI. Compile the Binding bridge against
 # the SDK's SwiftUI before building our own module of the same name.
@@ -40,7 +42,7 @@ def compile_objects(out, sdk):
         obj.parent.mkdir(parents=True, exist_ok=True)
         flags = ['swiftc', '-sdk', sdk, '-module-name', module, '-parse-as-library', '-emit-object']
         if name in CATALYST:
-            flags += ['-target', 'arm64-apple-ios16.0-macabi', '-F', frameworks, '-swift-version', '5',
+            flags += ['-target', f'arm64-apple-ios{TARGET_IOS}-macabi', '-F', frameworks, '-swift-version', '5',
                       '-O', '-whole-module-optimization']
             if module in ('EncoreUnitCurve', 'EncoreTraitBridge', 'EncoreSwiftUI27', 'EncoreTransitions', 'EncorePlaceholder'):
                 flags.append('-enable-library-evolution')

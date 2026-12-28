@@ -3,12 +3,14 @@
 from hashlib import sha256
 from pathlib import Path
 import subprocess as sp
+import os
 import tempfile
 
 from apple_platform import target_platform
 from client_linkage import client_linkage
 
 ROOT = Path(__file__).resolve().parents[1]
+TARGET_IOS = os.environ.get('ENCORE_TARGET_IOS', '16.0')
 OUT = ROOT / 'build/image-playground'
 LIB = 'ImagePlayground'
 INSTALL = f'/System/Library/Frameworks/{LIB}.framework/{LIB}'
@@ -25,13 +27,13 @@ def build(work):
              '-I', support / 'usr/include', '-target-cpu', 'apple-a9', '-no-stdlib-rpath',
              '-O', '-whole-module-optimization', '-parse-as-library']
     lib = work / LIB
-    run(*swift, '-target', 'arm64-apple-ios16.0-macabi', '-enable-library-evolution',
+    run(*swift, '-target', f'arm64-apple-ios{TARGET_IOS}-macabi', '-enable-library-evolution',
         '-module-name', LIB, '-emit-module', '-emit-module-path', work / (LIB + '.swiftmodule'),
         '-emit-library', *sorted((ROOT / 'shims/image-playground').glob('*.swift')),
         '-Xlinker', '-headerpad_max_install_names', '-Xlinker', '-install_name',
         '-Xlinker', '@loader_path/' + LIB, '-o', lib)
     test = work / 'playground-client'
-    run(*swift, '-target', 'arm64-apple-ios16.0-macabi', '-I', work,
+    run(*swift, '-target', f'arm64-apple-ios{TARGET_IOS}-macabi', '-I', work,
         '-Xfrontend', '-disable-concrete-type-metadata-mangled-name-accessors',
         ROOT / 'tests/image-playground/Client.swift', lib, '-o', test)
     run('install_name_tool', '-id', INSTALL, lib)

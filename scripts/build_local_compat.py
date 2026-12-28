@@ -18,6 +18,9 @@ SHIMS = ROOT / 'shims'
 LOCAL = ROOT / 'local/takeover'
 BASE = LOCAL / 'base'
 BUNDLE = LOCAL / 'assets-local/Assets_Assets.bundle'
+TARGET_IOS = os.environ.get('ENCORE_TARGET_IOS', '16.0')
+COMPAT_NAME = os.environ.get('ENCORE_COMPAT_NAME', 'EncoreApps16')
+TBDS = Path(os.environ.get('ENCORE_TBDS', str(ROOT / 'build/sdk131/ios16_tbds'))).resolve()
 OPUS = Path(os.environ.get('ENCORE_OPUS_PREFIX', '/opt/homebrew/opt/opus')).resolve()
 AUDIO_LINK = ['-Wl,-load_hidden,' + str(OPUS / 'lib/libopus.a'), '-framework', 'CoreMedia']
 OUTPUT = ROOT / 'build/encorecompat.dylib'
@@ -93,7 +96,7 @@ def compile_all(work, *, mobile=False, diagnostics=()):
     common = ['swiftc', '-sdk', sdk, '-O', '-whole-module-optimization', '-enable-library-evolution', '-parse-as-library']
     if mobile:
         common += ['-D', 'ENCORE_MOBILE', '-target-cpu', 'apple-a9', '-Xfrontend', '-disable-autolink-framework', '-Xfrontend', 'ActivityKit']
-    catalyst = ['-target', 'arm64-apple-ios16.0-macabi', '-F', frameworks, '-I', ios / 'usr/include']
+    catalyst = ['-target', f'arm64-apple-ios{TARGET_IOS}-macabi', '-F', frameworks, '-I', ios / 'usr/include']
     desktop = ['-target', 'arm64-apple-macosx13.0']
 
     def run(args):
@@ -232,21 +235,19 @@ def compile_all(work, *, mobile=False, diagnostics=()):
             objects.extend(build_missing.without_duplicates(missing, taken, work))
             objects.extend(build_missing.name_the_rest(objects, work))
         (work / 'stubs.s').write_text('.text\n')
-        install_name = '/usr/lib/EncoreApps16.dylib'
-        # The host SDK cannot resolve the device-only framework symbols in
-        # these objects. Bind against the actual iOS 16 declarations so this
-        # library also loads for a client that hasn't imported SwiftUI yet.
-        declarations = Path(os.environ.get('ENCORE_IOS16_TBDS', str(Path(__file__).resolve().parent.parent / 'build/sdk131/ios16_tbds'))).resolve()
+        install_name = '/usr/lib/' + COMPAT_NAME + '.dylib'
+        # Bind against the cache-derived target declarations, not a hard-coded iOS16 set.
+        declarations = TBDS
         for framework in ('SwiftUI', 'UIKit', 'WidgetKit', 'StoreKit', 'libswiftNetwork.dylib', 'libswiftUIKit.dylib'):
             name = framework + '.tbd'
             source = (declarations / name).read_text()
             swift = framework.endswith('.dylib')
             path = ('/usr/lib/swift/' + framework if swift else
                     f'/System/Library/Frameworks/{framework}.framework/{framework}')
-            if f"'{path}'" not in source or 'arm64-ios' not in source:
-                raise ValueError(f'Expected an iOS 16 declaration for {framework}')
+            if f"'{path}'" not in source or ('arm64-ios' not in source and 'arm64e-ios' not in source):
+                raise ValueError(f'Expected a target declaration for {framework}: {path}')
             declaration = work / name
-            declaration.write_text(source.replace('arm64-ios', 'arm64-macos'))
+            declaration.write_text(source.replace('arm64e-ios', 'arm64-macos').replace('arm64-ios', 'arm64-macos'))
             if swift:
                 reexports.append(f'-Wl,-reexport_library,{declaration}')
             else:
@@ -296,7 +297,7 @@ exports:
 
 def absent_imports(listing):
     """Mandatory imports that iOS 16 does not have in the library they are bound to. One of them keeps every app from launching."""
-    folder, names = ROOT / 'build/sdk131/ios16_tbds', {}
+    folder, names = TBDS, {}
 
     def exported(library):
         if library not in names:

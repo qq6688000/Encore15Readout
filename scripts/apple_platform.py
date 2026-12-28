@@ -1,4 +1,5 @@
 """SDK platform support shared by the local builders for their own outputs."""
+import os
 import re
 import struct
 
@@ -12,7 +13,10 @@ def target_platform(path, device=False, *, preserve_minimum=False):
     for _ in range(struct.unpack_from('<I', data, 16)[0]):
         command, size = struct.unpack_from('<II', data, offset)
         if command == 0x32:  # LC_BUILD_VERSION
-            platform, minimum = (2, 0x100000) if device else (1, 0xd0000)
+            target_ios = os.environ.get('ENCORE_TARGET_IOS', '16.0')
+            major, minor = (target_ios.split('.') + ['0', '0'])[:2]
+            minimum_value = (int(major) << 16) | (int(minor) << 8)
+            platform, minimum = (2, minimum_value) if device else (1, 0xd0000)
             if preserve_minimum:
                 minimum, = struct.unpack_from('<I', data, offset + 12)
             struct.pack_into('<II', data, offset + 8, platform, minimum)

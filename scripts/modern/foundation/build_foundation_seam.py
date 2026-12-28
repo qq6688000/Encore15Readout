@@ -103,7 +103,8 @@ def swift_flags(sdk):
     ios = sdk / 'System/iOSSupport'
     common = ['swiftc', '-sdk', sdk, '-O', '-whole-module-optimization', '-enable-library-evolution',
               '-parse-as-library', '-D', 'ENCORE_MOBILE', '-D', 'ENCORE_MODERN', '-target-cpu', 'apple-a9']
-    catalyst = ['-target', 'arm64-apple-ios16.0-macabi', '-F', ios / 'System/Library/Frameworks',
+    target_ios = os.environ.get('ENCORE_TARGET_IOS', '16.0')
+    catalyst = ['-target', f'arm64-apple-ios{target_ios}-macabi', '-F', ios / 'System/Library/Frameworks',
                 '-I', ios / 'usr/include']
     return common + catalyst + [
         '-module-name', MODULE, '-module-abi-name', 'Foundation',
