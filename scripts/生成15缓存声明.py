@@ -83,16 +83,19 @@ def main():
     collisions = {}
     for name, _symbols in rows:
         collisions.setdefault(name.rsplit('/', 1)[-1], []).append(name)
-    bad = {base: names for base, names in collisions.items() if len(names) > 1}
-    if bad:
-        ap.error('导出声明文件名冲突，拒绝丢弃库路径：' + json.dumps(bad, ensure_ascii=False))
     args.out.mkdir(parents=True, exist_ok=True)
+    pathdir = args.out / '按安装路径'
+    pathdir.mkdir(parents=True, exist_ok=True)
     for name, symbols in rows:
         leaf = name.rsplit('/', 1)[-1] + '.tbd'
         body = ("--- !tapi-tbd\ntbd-version: 4\ntargets: [ arm64-ios ]\n" +
                 f"install-name: '{name}'\nexports:\n  - targets: [ arm64-ios ]\n    symbols: [ " +
                 ', '.join("'%s'" % n.replace("'", "''") for n in symbols) + " ]\n...\n")
-        (args.out / leaf).write_text(body)
+        full = pathdir / (name.lstrip('/') + '.tbd')
+        full.parent.mkdir(parents=True, exist_ok=True)
+        full.write_text(body)
+        if len(collisions[leaf[:-4]]) == 1:
+            (args.out / leaf).write_text(body)
     manifest = {
         'purpose': 'linker export declarations only; not an iOS 15 compatibility library',
         'identity': identity,
