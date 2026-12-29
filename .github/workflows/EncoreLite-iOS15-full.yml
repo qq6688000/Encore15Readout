@@ -21,14 +21,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          brew install make ldid dpkg
+          brew install make ldid dpkg cmake ninja opus
+          mkdir -p ios15-cache "$RUNNER_TEMP/swift"
+          curl --fail --location --retry 3 https://github.com/qq6688000/Encore15Readout/releases/download/ios15.5-19F77-cache-v1/ios15.5-19F77-arm64e-cache.zip -o "$RUNNER_TEMP/cache.zip"
+          echo 'f70d723488ebd3ee5527189405a0e4e56d750baab500392bdb166443cb0a6f9b  '"$RUNNER_TEMP/cache.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/cache.zip" -d ios15-cache
+          curl --fail --location --retry 3 https://download.swift.org/swift-6.4.2-release/xcode/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-osx.pkg -o "$RUNNER_TEMP/swift.pkg"
+          pkgutil --expand-full "$RUNNER_TEMP/swift.pkg" "$RUNNER_TEMP/swift"
+          swiftc=$(find "$RUNNER_TEMP/swift" -type f -name swiftc -print -quit)
+          test -n "$swiftc"
+          swiftroot=$(dirname "$(dirname "$swiftc")")
+          mkdir -p "$RUNNER_TEMP/swiftbin"
+          ln -s "$swiftc" "$RUNNER_TEMP/swiftbin/swiftc"
+          echo "SWIFT_ROOT=$swiftroot" >> "$GITHUB_ENV"
+          echo "PATH=$RUNNER_TEMP/swiftbin:$PATH" >> "$GITHUB_ENV"
           git clone --depth=1 --recurse-submodules https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
           git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
           git -C "$RUNNER_TEMP/sdks" sparse-checkout set iPhoneOS15.6.sdk
           cp -R "$RUNNER_TEMP/sdks/iPhoneOS15.6.sdk" "$RUNNER_TEMP/theos/sdks/"
           test -f "$RUNNER_TEMP/theos/vendor/mod/roothide/package/deb.mk"
           echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
-          echo "PATH=$RUNNER_TEMP/theos/bin:$PATH" >> "$GITHUB_ENV"
+          echo "PATH=$RUNNER_TEMP/theos/bin:$RUNNER_TEMP/swiftbin:$PATH" >> "$GITHUB_ENV"
+          echo "ENCORE_OPUS_PREFIX=$(brew --prefix opus)" >> "$GITHUB_ENV"
 
       - name: 校验必需输入
         shell: bash
