@@ -17,7 +17,7 @@ permissions:
 jobs:
   package:
     name: 构建并校验完整 iOS15 deb
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 180
     steps:
       - name: 检出完整工程
