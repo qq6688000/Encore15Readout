@@ -117,7 +117,7 @@ jobs:
           cmp "$RUNNER_TEMP/debian-version.expected" "$RUNNER_TEMP/debian-version.actual"
           ar p "$deb" control.tar.gz | tar -xzf - -C "$RUNNER_TEMP/control"
           ar p "$deb" data.tar.gz | tar -xzf - -C "$RUNNER_TEMP/payload"
-          /usr/bin/grep -q '^Version: 0\\.4\\.14-15\\.4$' "$RUNNER_TEMP/control/control"
+          /usr/bin/grep -Fqx 'Version: 0.4.14-15.4' "$RUNNER_TEMP/control/control"
           for n in EncoreInstaller.dylib EncoreStore.dylib EncoreLaunch.dylib; do
             f=$(find "$RUNNER_TEMP/payload" -name "$n" -type f -print -quit)
             test -n "$f"
