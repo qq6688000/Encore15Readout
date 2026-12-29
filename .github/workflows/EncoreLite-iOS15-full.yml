@@ -49,7 +49,7 @@ jobs:
           cp -R "$RUNNER_TEMP/sdks/iPhoneOS15.6.sdk" "$RUNNER_TEMP/theos/sdks/"
           test -f "$RUNNER_TEMP/theos/vendor/mod/roothide/package/deb.mk"
           echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
-          echo "PATH=$RUNNER_TEMP/theos/bin:$RUNNER_TEMP/swiftbin:$PATH" >> "$GITHUB_ENV"
+          echo "PATH=$RUNNER_TEMP:$RUNNER_TEMP/theos/bin:$(dirname "$swiftc"):$PATH" >> "$GITHUB_ENV"
           echo "ENCORE_OPUS_PREFIX=$(brew --prefix opus)" >> "$GITHUB_ENV"
 
       - name: 校验必需输入
