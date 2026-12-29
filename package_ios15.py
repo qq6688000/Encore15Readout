@@ -98,9 +98,9 @@ def main():
     data = data.replace(b'EncoreApps16', b'EncoreApps15')
 
     STAGE.mkdir(exist_ok=True)
-    subprocess.run(['bsdtar', '-xf', str(SRC), '-C', str(STAGE)], check=True)
-    subprocess.run(['bsdtar', '-xf', str(STAGE / 'control.tar.xz'), '-C', str(STAGE)], check=True)
-    subprocess.run(['bsdtar', '-xf', str(STAGE / 'data.tar.xz'), '-C', str(STAGE)], check=True)
+    subprocess.run(['tar', '-xf', str(SRC), '-C', str(STAGE)], check=True)
+    subprocess.run(['tar', '-xf', str(STAGE / 'control.tar.xz'), '-C', str(STAGE)], check=True)
+    subprocess.run(['tar', '-xf', str(STAGE / 'data.tar.xz'), '-C', str(STAGE)], check=True)
 
     installer = STAGE / 'Library/MobileSubstrate/DynamicLibraries/EncoreInstaller.dylib'
     if b'withStoreAgent' in installer.read_bytes():
