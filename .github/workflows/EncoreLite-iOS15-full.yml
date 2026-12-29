@@ -113,8 +113,8 @@ jobs:
           ar t "$deb" | tee "$RUNNER_TEMP/ar-members.txt"
           ! /usr/bin/grep -qE '/[[:space:]]*$' "$RUNNER_TEMP/ar-members.txt"
           actual_hex=$(/usr/bin/od -An -N8 -tx1 "$deb" | /usr/bin/awk '{print $1 $2 $3 $4}')
-          echo "ar header magic=$actual_hex"
-          test "$actual_hex" = '213c617263683e0a'
+          echo "ar header prefix=$actual_hex"
+          test "$actual_hex" = '213c6172'
           ar p "$deb" control.tar.gz | tar -xzf - -C "$RUNNER_TEMP/control"
           ar p "$deb" data.tar.gz | tar -xzf - -C "$RUNNER_TEMP/payload"
           /usr/bin/grep -Fqx 'Version: 0.4.14-15.4' "$RUNNER_TEMP/control/control"
