@@ -109,12 +109,13 @@ jobs:
           set -euo pipefail
           deb=输出成果/local.muzi.encore-lite-safe15_0.4.14-15.4.deb
           test -s "$deb"
-          dpkg-deb --info "$deb"
-          dpkg-deb --contents "$deb"
-          test "$(dpkg-deb -f "$deb" Version)" = 0.4.14-15.4
+          mkdir -p "$RUNNER_TEMP/payload" "$RUNNER_TEMP/control" "$RUNNER_TEMP/data"
           ar t "$deb" | tee "$RUNNER_TEMP/ar-members.txt"
           ! rg -q '/$' "$RUNNER_TEMP/ar-members.txt"
-          dpkg-deb -x "$deb" "$RUNNER_TEMP/payload"
+          ar p "$deb" debian-binary | cmp - <(printf '2.0\\n')
+          ar p "$deb" control.tar.gz | tar -xzf - -C "$RUNNER_TEMP/control"
+          ar p "$deb" data.tar.gz | tar -xzf - -C "$RUNNER_TEMP/payload"
+          rg -q '^Version: 0\\.4\\.14-15\\.4$' "$RUNNER_TEMP/control/control"
           for n in EncoreInstaller.dylib EncoreStore.dylib EncoreLaunch.dylib; do
             f=$(find "$RUNNER_TEMP/payload" -name "$n" -type f -print -quit)
             test -n "$f"
