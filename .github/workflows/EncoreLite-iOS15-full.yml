@@ -29,7 +29,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          brew install make ldid dpkg cmake ninja opus
+          brew install make ldid dpkg opus
           mkdir -p ios15-cache "$RUNNER_TEMP/swift"
           curl --fail --location --retry 3 https://github.com/qq6688000/Encore15Readout/releases/download/ios15.5-19F77-cache-v1/ios15.5-19F77-arm64e-cache.zip -o "$RUNNER_TEMP/cache.zip"
           echo 'f70d723488ebd3ee5527189405a0e4e56d750baab500392bdb166443cb0a6f9b  '"$RUNNER_TEMP/cache.zip" | shasum -a 256 -c -
