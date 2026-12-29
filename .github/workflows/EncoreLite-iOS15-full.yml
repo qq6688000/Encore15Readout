@@ -42,7 +42,7 @@ jobs:
           sudo installer -pkg "$RUNNER_TEMP/swift.pkg" -target /
           swiftc=$(find /Library/Developer/Toolchains -path '*/usr/bin/swiftc' -print -quit)
           test -n "$swiftc"
-          echo "PATH=$(dirname "$swiftc"):$PATH" >> "$GITHUB_ENV"
+          echo "PATH=$RUNNER_TEMP:$(dirname "$swiftc"):$PATH" >> "$GITHUB_ENV"
           git clone --depth=1 --recurse-submodules https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
           git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
           git -C "$RUNNER_TEMP/sdks" sparse-checkout set iPhoneOS15.6.sdk
