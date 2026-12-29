@@ -112,7 +112,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/payload" "$RUNNER_TEMP/control" "$RUNNER_TEMP/data"
           ar t "$deb" | tee "$RUNNER_TEMP/ar-members.txt"
           ! /usr/bin/grep -qE '/$' "$RUNNER_TEMP/ar-members.txt"
-          printf '2.0\\n' > "$RUNNER_TEMP/debian-version.expected"
+          printf '2.0\n' > "$RUNNER_TEMP/debian-version.expected"
           ar p "$deb" debian-binary > "$RUNNER_TEMP/debian-version.actual"
           cmp "$RUNNER_TEMP/debian-version.expected" "$RUNNER_TEMP/debian-version.actual"
           ar p "$deb" control.tar.gz | tar -xzf - -C "$RUNNER_TEMP/control"
