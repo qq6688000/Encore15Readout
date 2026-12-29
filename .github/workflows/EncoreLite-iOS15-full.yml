@@ -37,6 +37,7 @@ jobs:
           curl --fail --location --retry 3 https://github.com/qq6688000/Encore15Readout/releases/download/ios15.5-19F77-cache-v1/ios15.5-19F77-arm64e-cache.zip -o "$RUNNER_TEMP/cache.zip"
           echo 'f70d723488ebd3ee5527189405a0e4e56d750baab500392bdb166443cb0a6f9b  '"$RUNNER_TEMP/cache.zip" | shasum -a 256 -c -
           unzip -q "$RUNNER_TEMP/cache.zip" -d ios15-cache
+          if [ -d ios15-cache/ios15-cache ]; then mv ios15-cache/ios15-cache/* ios15-cache/; rmdir ios15-cache/ios15-cache; fi
           curl --fail --location --retry 3 https://download.swift.org/swift-6.4.2-release/xcode/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-osx.pkg -o "$RUNNER_TEMP/swift.pkg"
           sudo installer -pkg "$RUNNER_TEMP/swift.pkg" -target /
           swiftc=$(find /Library/Developer/Toolchains -path '*/usr/bin/swiftc' -print -quit)
@@ -60,7 +61,7 @@ jobs:
           test -f 上游源码/tweak/installer/EncoreInstaller.m
           test -f 上游源码/tweak/store/EncoreStore.m
           test -f 上游源码/tweak/launch/EncoreLaunch.m
-          test -f objc15-compat/ios15-cache-symbols.tsv
+          python3 objc15-compat/build_ios15_cache_catalog.py
           shasum -a 256 依赖输入/* objc15-compat/ios15-cache-symbols.tsv
 
       - name: 生成 iOS15 工作树并重编兼容组件
