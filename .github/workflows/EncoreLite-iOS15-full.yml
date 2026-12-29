@@ -4,6 +4,12 @@ run-name: Encore Lite iOS15 完整包 ${{ github.run_number }}
 # minis-cloud-v1
 on:
   workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Encore Lite iOS15完整构建分支
+        required: true
+        default: encorelite-ios15-full-154
+        type: string
 
 permissions:
   contents: read
@@ -16,6 +22,8 @@ jobs:
     steps:
       - name: 检出完整工程
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
 
       - name: 安装构建依赖
         shell: bash
