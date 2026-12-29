@@ -111,15 +111,17 @@ jobs:
           test -s "$deb"
           mkdir -p "$RUNNER_TEMP/payload" "$RUNNER_TEMP/control" "$RUNNER_TEMP/data"
           ar t "$deb" | tee "$RUNNER_TEMP/ar-members.txt"
-          ! rg -q '/$' "$RUNNER_TEMP/ar-members.txt"
-          ar p "$deb" debian-binary | cmp - <(printf '2.0\\n')
+          ! /usr/bin/grep -qE '/$' "$RUNNER_TEMP/ar-members.txt"
+          printf '2.0\\n' > "$RUNNER_TEMP/debian-version.expected"
+          ar p "$deb" debian-binary > "$RUNNER_TEMP/debian-version.actual"
+          cmp "$RUNNER_TEMP/debian-version.expected" "$RUNNER_TEMP/debian-version.actual"
           ar p "$deb" control.tar.gz | tar -xzf - -C "$RUNNER_TEMP/control"
           ar p "$deb" data.tar.gz | tar -xzf - -C "$RUNNER_TEMP/payload"
-          rg -q '^Version: 0\\.4\\.14-15\\.4$' "$RUNNER_TEMP/control/control"
+          /usr/bin/grep -q '^Version: 0\\.4\\.14-15\\.4$' "$RUNNER_TEMP/control/control"
           for n in EncoreInstaller.dylib EncoreStore.dylib EncoreLaunch.dylib; do
             f=$(find "$RUNNER_TEMP/payload" -name "$n" -type f -print -quit)
             test -n "$f"
-            if strings "$f" | rg -q 'becomeFirstResponder|resignFirstResponder|canBecomeFirstResponder'; then exit 1; fi
+            if strings "$f" | /usr/bin/grep -Eq 'becomeFirstResponder|resignFirstResponder|canBecomeFirstResponder'; then exit 1; fi
           done
           shasum -a 256 "$deb"
 
