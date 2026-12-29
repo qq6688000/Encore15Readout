@@ -77,6 +77,23 @@ jobs:
           mkdir -p ../EncoreLite-Safe/上游基线
           cp 依赖输入/dev.px86.encore-lite_0.4.14_iphoneos-arm64e.deb ../EncoreLite-Safe/上游基线/
 
+      - name: 构建 ARC 兼容库
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$THEOS/sdks/iPhoneOS15.6.sdk"
+          out=objc15-compat
+          for arch in arm64 arm64e; do
+            clang -target "${arch}-apple-ios15.0" -isysroot "$sdk" -dynamiclib \
+              -install_name /usr/lib/libobjc15.dylib -Wl,-dead_strip \
+              -L"$sdk/usr/lib" -lobjc objc15-compat/objc15.s \
+              -o "$RUNNER_TEMP/libobjc15-${arch}.dylib"
+          done
+          lipo -create "$RUNNER_TEMP/libobjc15-arm64.dylib" "$RUNNER_TEMP/libobjc15-arm64e.dylib" \
+            -output objc15-compat/libobjc15.dylib
+          codesign -f -s - objc15-compat/libobjc15.dylib
+          test "$(nm -gjU objc15-compat/libobjc15.dylib | wc -l | tr -d ' ')" -ge 30
+
       - name: 构建完整 deb
         shell: bash
         run: |
