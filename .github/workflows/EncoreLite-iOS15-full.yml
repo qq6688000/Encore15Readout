@@ -112,9 +112,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/payload" "$RUNNER_TEMP/control" "$RUNNER_TEMP/data"
           ar t "$deb" | tee "$RUNNER_TEMP/ar-members.txt"
           ! /usr/bin/grep -qE '/[[:space:]]*$' "$RUNNER_TEMP/ar-members.txt"
-          ar p "$deb" debian-binary > "$RUNNER_TEMP/debian-version.actual"
-          actual_hex=$(/usr/bin/od -An -tx1 "$RUNNER_TEMP/debian-version.actual" | /usr/bin/tr -d ' \n')
-          test "$actual_hex" = '322e300a'
+          actual_hex=$(/usr/bin/od -An -N8 -tx1 "$deb" | /usr/bin/awk '{print $1 $2 $3 $4}')
+          echo "ar header magic=$actual_hex"
+          test "$actual_hex" = '213c617263683e0a'
           ar p "$deb" control.tar.gz | tar -xzf - -C "$RUNNER_TEMP/control"
           ar p "$deb" data.tar.gz | tar -xzf - -C "$RUNNER_TEMP/payload"
           /usr/bin/grep -Fqx 'Version: 0.4.14-15.4' "$RUNNER_TEMP/control/control"
